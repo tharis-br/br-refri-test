@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Figurinha BPO - Brasal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-neutral-900 m-0 p-0">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useEffect, useMemo, useRef, useState } = React;
+
+    // --- ÍCONES SVG ---
+    const Heart = ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={className.includes('fill') ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>;
+    const MessageCircle = ({size=24}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>;
+    const Send = ({size=24}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>;
+    const Bookmark = ({size=24}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>;
+    const Linkedin = ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>;
+    const Instagram = ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>;
+    const DownloadIcon = ({size=24}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>;
+    const Share2 = ({size=24}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>;
+
+    // --- LÓGICA DE DESENHO ---
+    function roundedRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + width, y, x + width, y + height, radius);
+      ctx.arcTo(x + width, y + height, x, y + height, radius);
+      ctx.arcTo(x, y + height, x, y, radius);
+      ctx.arcTo(x, y, x + width, y, radius);
+      ctx.closePath();
+    }
+
+    function drawCoverImage(ctx, img, targetX, targetY, targetW, targetH) {
+      const imgRatio = img.width / img.height;
+      const targetRatio = targetW / targetH;
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (imgRatio > targetRatio) {
+        sw = img.height * targetRatio;
+        sx = (img.width - sw) / 2;
+      } else {
+        sh = img.width / targetRatio;
+        sy = (img.height - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, targetX, targetY, targetW, targetH);
+    }
+
+    function createStickerArtwork(ctx, width, height, img) {
+      ctx.clearRect(0, 0, width, height);
+      const bgGradient = ctx.createLinearGradient(0, 0, width, height);
+      bgGradient.addColorStop(0, "#193145");
+      bgGradient.addColorStop(1, "#081017");
+      ctx.fillStyle = bgGradient;
+      ctx.fillRect(0, 0, width, height);
+
+      const leftMargin = 60;
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(leftMargin, 200, 190, 50);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("EU SOU", leftMargin + 95, 235);
+      ctx.font = "bold 240px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("BPO", leftMargin - 10, 450);
+
+      const stripY = 580, photoX = 540;
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, stripY, photoX, 220);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "300 32px sans-serif";
+      ctx.fillText("IMPLEMENTAÇÃO SAP", leftMargin, stripY + 60);
+
+      const photoY = 60, photoW = 480, photoH = 960;
+      ctx.save();
+      roundedRect(ctx, photoX, photoY, photoW, photoH, 50);
+      ctx.clip();
+      if (img) drawCoverImage(ctx, img, photoX, photoY, photoW, photoH);
+      else {
+        ctx.fillStyle = "#cce6ff";
+        ctx.fillRect(photoX, photoY, photoW, photoH);
+      }
+      
+      const greenY = photoY + photoH - 220;
+      ctx.fillStyle = "#a0c822";
+      ctx.beginPath();
+      ctx.moveTo(photoX, greenY + 50);
+      ctx.quadraticCurveTo(photoX + photoW/2, greenY - 20, photoX + photoW, greenY + 50);
+      ctx.lineTo(photoX + photoW, photoY + photoH);
+      ctx.lineTo(photoX, photoY + photoH);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.textAlign = "center";
+      ctx.font = "bold 36px sans-serif";
+      ctx.fillText("EXCELÊNCIA", photoX + photoW/2, greenY + 110);
+      ctx.restore();
+
+      ctx.save();
+      roundedRect(ctx, photoX, photoY, photoW, photoH, 50);
+      ctx.lineWidth = 14; ctx.strokeStyle = "#000000"; ctx.stroke();
+      ctx.restore();
+    }
+
+    function App() {
+      const canvasRef = useRef(null);
+      const downloadCanvasRef = useRef(null);
+      const [uploadedImage, setUploadedImage] = useState(null);
+      const [canShare, setCanShare] = useState(!!navigator.share);
+
+      useEffect(() => {
+        const visibleCanvas = canvasRef.current;
+        const exportCanvas = downloadCanvasRef.current;
+        if (!visibleCanvas) return;
+        const dpr = window.devicePixelRatio || 1;
+        visibleCanvas.width = 1080 * dpr;
+        visibleCanvas.height = 1080 * dpr;
+        const ctx = visibleCanvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        createStickerArtwork(ctx, 1080, 1080, uploadedImage);
+
+        exportCanvas.width = 1080;
+        exportCanvas.height = 1080;
+        createStickerArtwork(exportCanvas.getContext("2d"), 1080, 1080, uploadedImage);
+      }, [uploadedImage]);
+
+      const handleUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const img = new Image();
+        img.onload = () => setUploadedImage(img);
+        img.src = URL.createObjectURL(file);
+      };
+
+      const handleDownload = () => {
+        const link = document.createElement("a");
+        link.href = downloadCanvasRef.current.toDataURL("image/png");
+        link.download = "figurinha.png";
+        link.click();
+      };
+
+      const handleShare = () => {
+        downloadCanvasRef.current.toBlob(async (blob) => {
+          const file = new File([blob], "figurinha.png", { type: "image/png" });
+          try { await navigator.share({ files: [file] }); } catch (e) {}
+        });
+      };
+
+      return (
+        <div className="min-h-screen bg-[#1b2a38] text-white flex flex-col items-center p-6 font-sans">
+          <h1 className="text-3xl font-bold mb-8 mt-4">Figurinha BPO</h1>
+          
+          <div className="w-full max-w-md bg-white rounded-xl overflow-hidden shadow-2xl mb-8">
+             <canvas ref={canvasRef} className="w-full aspect-square bg-gray-100" />
+          </div>
+
+          <div className="bg-black p-6 rounded-lg w-full max-w-sm flex flex-col gap-4">
+            <label className="cursor-pointer bg-amber-500 text-black font-bold py-3 px-6 rounded-full text-center">
+              ADICIONAR FOTO
+              <input type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+            </label>
+            {uploadedImage && (
+              <>
+                <button onClick={handleDownload} className="bg-white text-black font-bold py-3 px-6 rounded-full flex items-center justify-center gap-2">
+                  <DownloadIcon size={20}/> BAIXAR
+                </button>
+                {canShare && (
+                  <button onClick={handleShare} className="bg-blue-500 text-white font-bold py-3 px-6 rounded-full flex items-center justify-center gap-2">
+                    <Share2 size={20}/> PARTILHAR
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+          <canvas ref={downloadCanvasRef} className="hidden" />
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
